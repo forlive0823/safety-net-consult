@@ -12,12 +12,18 @@
   ────────────────────────────────────────────────────────────────
   유지보수 메모 (고객 화면에는 보이지 않습니다)
   1) 수정 지점
-     - CONFIG.openChatUrl      : 카카오톡 오픈채팅 주소
+     - CONFIG.openChatUrl      : 카카오톡 오픈채팅 주소 (노란 버튼이 연결하는 곳)
      - CONFIG.recruiter        : 성명·직함 · 소속 GA명 · 협회등록번호
      - 푸터 .ftr-grid          : 모집자 정보(정적 HTML)
-     - CONFIG.sheetWebhookUrl  : Google Sheets(Apps Script) 웹훅 (필요 시)
+     - CONFIG.sheetWebhookUrl  : Google Sheets(Apps Script) 웹훅 /exec 주소
+                                 · 시트 261216_DB_사전문진_접수현황 / 코드 Code.gs
+                                 · 비어 있으면 시트 저장은 건너뜁니다
   2) 디자인 기준 : 375px 세로 1열 카드, 라이트/다크 대응, 모닝 브리핑 톤(남색·로열블루·#F6F8FC)
   3) 문구 기준 : 고객용이므로 정중형 + 마침표, '-하세요' 명령형 미사용
+  4) 개인정보 : 동의 1개에 수집·이용과 국외 이전(Google LLC)을 함께 고지합니다
+     - 국외 이전 고지 문구를 고칠 때는 개인정보보호법 제28조의8 기재사항 7개를 유지합니다
+       (이전받는 자·국가·일시 및 방법·항목·목적·보유기간·거부 권리 및 불이익)
+  5) 접수 저장 : 4단계 [요약 확인하기] 시 1회만 POST(중복 제출 방지), 노란 버튼은 요약 자동 복사 후 이동
   ────────────────────────────────────────────────────────────────
 -->
 <style>
@@ -137,8 +143,17 @@
   .agree-d dl{margin:4px 0 6px; display:grid; grid-template-columns:58px 1fr; gap:2px 8px}
   .agree-d dt{color:var(--sub); font-weight:700}
   .agree-d dd{margin:0}
-  .agree-toggle{margin:6px 0 0 26px; font-size:11.5px; color:var(--royal); background:none; border:0;
-    padding:0; cursor:pointer; font-family:inherit; font-weight:700; text-decoration:underline}
+  /* 국외 이전 세부 안내 (접이식) */
+  .agree-more{margin:8px 0 0 26px}
+  .agree-more summary{font-size:11.5px; color:var(--royal); font-weight:700; cursor:pointer; line-height:1.5;
+    list-style:none; text-decoration:underline; text-underline-offset:2px}
+  .agree-more summary::-webkit-details-marker{display:none}
+  .agree-more summary::after{content:"▾"; text-decoration:none; font-size:10px; margin-left:3px; opacity:.8}
+  .agree-more[open] summary::after{content:"▴"}
+  .agree-more dl{margin:7px 0 0; padding-top:7px; border-top:1px solid var(--line);
+    display:grid; grid-template-columns:auto 1fr; gap:3px 9px; font-size:11.5px; color:var(--sub); line-height:1.55}
+  .agree-more dt{font-weight:700; color:var(--sub); white-space:nowrap}
+  .agree-more dd{margin:0}
 
   /* 버튼 */
   .btn{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:0; cursor:pointer;
@@ -348,7 +363,7 @@
     <div class="agree">
       <label class="agree-h" for="c1">
         <input type="checkbox" id="c1">
-        <span><b><span class="req">[필수]</span> 개인정보 수집·이용에 동의합니다.</b></span>
+        <span><b><span class="req">[필수]</span> 개인정보 수집·이용 및 국외 이전에 동의합니다.</b></span>
       </label>
       <div class="agree-d">
         <dl>
@@ -356,7 +371,19 @@
           <dt>항목</dt><dd>연령대, 성별, 상담 방식, 연락처, 문의 메모</dd>
           <dt>보유기간</dt><dd>상담 종료 후 1년 이내 파기 (계약이 체결된 경우 관련 법령이 정한 기간)</dd>
         </dl>
-        동의를 거부할 권리가 있습니다. 다만 거부하시면 상담 접수가 어렵습니다.
+        접수 내용은 상담 접수 내역 관리를 위해 구글 시트에 저장되며, 저장 과정에서 개인정보가 국외로 이전됩니다. 동의를 거부할 권리가 있습니다. 다만 거부하시면 상담 접수가 어렵습니다.
+        <details class="agree-more" id="agreeMore">
+          <summary>국외 이전 및 세부 안내 보기</summary>
+          <dl>
+            <dt>이전받는 자</dt><dd>Google LLC</dd>
+            <dt>이전 국가</dt><dd>미국 등 Google Workspace 데이터센터 소재국</dd>
+            <dt>이전 일시·방법</dt><dd>접수 제출 시점에 네트워크를 통한 전송·저장</dd>
+            <dt>이전 항목</dt><dd>연령대·성별, 상담 방식, 연락처, 문의 메모</dd>
+            <dt>이전 목적</dt><dd>상담 접수 내역 저장 및 관리</dd>
+            <dt>보유기간</dt><dd>상담 종료 후 1년 이내 파기</dd>
+            <dt>거부 권리</dt><dd>국외 이전을 거부할 수 있으며, 거부 시 사전 문진 접수가 제한됩니다.</dd>
+          </dl>
+        </details>
       </div>
     </div>
 
@@ -425,8 +452,9 @@
 const CONFIG = {
   // 카카오톡 오픈채팅 주소
   openChatUrl: "https://open.kakao.com/o/sbqu8G1i",
-  // Google Sheets 웹훅(Apps Script) 주소를 넣으면 요약이 시트로도 전송됩니다. 현재 미사용
-  sheetWebhookUrl: "",
+  // Google Sheets 웹훅(Apps Script 웹 앱 /exec 주소). 비어 있으면 시트 저장 없이 동작
+  // 시트: 261216_DB_사전문진_접수현황 / 코드: work/consult-site/Code.gs
+  sheetWebhookUrl: "https://script.google.com/macros/s/AKfycbxjlNfG3zazLye3zuSNMO-Vlm69T_V8GdJk3JYnMGJbifxYLj8KpYBlJ3nRc8iEWSg3/exec",
   recruiter: { name: "신철규 지점장", ga: "인카금융서비스", regNo: "20170973030013" }
 };
 
@@ -437,6 +465,8 @@ const state = {
 };
 let step = 0;                      // 0=인트로, 1~4=문진, 5=결과
 const TOTAL = 4;
+let submitId = "";                 // 접수 1건 식별자
+let sheetSent = false;             // 같은 접수는 시트로 1회만
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -632,7 +662,7 @@ function summary() {
   if (state.memo) L.push("· 문의 메모 : " + state.memo);
   L.push("");
   L.push("· 접수 시각 : " + stamp());
-  L.push("· 개인정보 수집·이용 동의 : 완료");
+  L.push("· 개인정보 수집·이용 및 국외 이전 동의 : 완료");
   return L.join("\n");
 }
 
@@ -650,7 +680,7 @@ function renderSummary() {
   rows.forEach(([k, v]) => {
     html += `<div class="srow"><span class="sk">${k}</span><span class="sv">${esc(v || "-")}</span></div>`;
   });
-  html += `<div class="sfoot">접수 ${stamp()} · 개인정보 수집·이용 동의 완료</div>`;
+  html += `<div class="sfoot">접수 ${stamp()} · 개인정보 수집·이용 및 국외 이전 동의 완료</div>`;
   $("#sumOut").innerHTML = html;
 }
 
@@ -659,38 +689,86 @@ $("#submitBtn").addEventListener("click", () => {
   if (!state.contact) return toast("연락처를 입력해 주시기 바랍니다.");
   const res = updateContactError(true);
   if (!res.ok) return toast(res.msg);
-  if (!state.consent) return toast("개인정보 수집·이용 동의가 필요합니다.");
+  if (!state.consent) return toast("개인정보 수집·이용 및 국외 이전 동의가 필요합니다.");
 
+  submitId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  sheetSent = false;               // 새 접수 1건 = 전송 1회
   renderSummary();
   show(5);
-  if (CONFIG.sheetWebhookUrl) {
-    fetch(CONFIG.sheetWebhookUrl, {
-      method: "POST", mode: "no-cors",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...state, submittedAt: stamp(), summary: summary() })
-    }).catch(() => {});
-  }
+  sendToSheet();
 });
+
+/* ── 구글 시트 자동 저장 ──────────────────────────────────── */
+function payload() {
+  return {
+    submitId: submitId,
+    submittedAt: stamp(),
+    field: state.field || "",
+    fieldLabel: fieldLabel(),
+    ageband: state.ageband || "",
+    gender: state.gender || "",
+    ageGender: [state.ageband, state.gender].filter(Boolean).join(" · "),
+    situation: state.situation || "",
+    method: state.method || "",
+    contact: state.contact || "",
+    memo: state.memo || "",
+    consent: !!state.consent,
+    consentText: "동의 (수집·이용 및 국외 이전)",
+    page: location.href.split("?")[0]
+  };
+}
+
+/* 같은 접수는 한 번만 보냅니다. 실패하면 1회만 다시 시도합니다. */
+function sendToSheet() {
+  if (!CONFIG.sheetWebhookUrl || sheetSent) return false;
+  sheetSent = true;
+  const body = JSON.stringify(payload());
+  const post = () => fetch(CONFIG.sheetWebhookUrl, {
+    method: "POST", mode: "no-cors", keepalive: true,
+    headers: { "Content-Type": "text/plain" },   // no-cors 단순 요청(프리플라이트 없음)
+    body
+  });
+  post().catch(() => { setTimeout(() => { post().catch(() => {}); }, 1500); });
+  return true;
+}
+
+/* ── 클립보드 ──────────────────────────────────────────────── */
+function legacyCopy(text) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.top = "0"; ta.style.left = "0"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return !!ok;
+  } catch (e) { return false; }
+}
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+  }
+  return Promise.resolve(legacyCopy(text));
+}
 
 /* ── 결과 화면 동작 ────────────────────────────────────────── */
 $("#copyBtn").addEventListener("click", async () => {
-  const text = summary();
-  try {
-    await navigator.clipboard.writeText(text);
-    toast("요약을 복사했습니다.");
-  } catch (e) {
-    const ta = document.createElement("textarea");
-    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    try { document.execCommand("copy"); toast("요약을 복사했습니다."); }
-    catch (_) { toast("복사가 어려우면 요약을 길게 눌러 선택해 주시기 바랍니다."); }
-    document.body.removeChild(ta);
-  }
+  const okCopy = await copyText(summary());
+  toast(okCopy ? "요약을 복사했습니다." : "복사가 어려우면 요약을 길게 눌러 선택해 주시기 바랍니다.");
 });
+/* 노란 버튼 : 요약 자동 복사 → 오픈채팅 연결 */
 $("#kakaoBtn").addEventListener("click", () => {
+  const done = copyText(summary());
+  toast("요약을 복사해 두었습니다. 오픈채팅에서 붙여 넣어 주시기 바랍니다.");
+  done.then(ok => {
+    if (!ok) toast("복사가 어려우면 오픈채팅에서 요약을 다시 확인해 주시기 바랍니다.");
+  });
   window.open(CONFIG.openChatUrl, "_blank", "noopener");
 });
 $("#againBtn").addEventListener("click", () => {
+  submitId = ""; sheetSent = false;
   Object.assign(state, { field: null, fieldOther: "", situation: null, ageband: null, gender: null,
     method: null, contact: "", memo: "", consent: false });
   $$("[role=radio]").forEach(b => b.setAttribute("aria-checked", "false"));
