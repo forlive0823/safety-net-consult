@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>1분 사전 문진 | 보험 상담 사전 접수</title>
+<meta name="description" content="보험 상담 전에 꼭 필요한 다섯 가지만 확인하는 1분 사전 문진입니다. 남겨 주신 내용은 상담 준비에만 사용됩니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="1분 사전 문진">
+<meta property="og:description" content="다섯 가지만 확인한 뒤, 조건에 맞는 대안으로 정리해 안내드립니다.">
+<!--
+  ────────────────────────────────────────────────────────────────
+  유지보수 메모 (고객 화면에는 보이지 않습니다)
+  1) 수정 지점
+     - CONFIG.openChatUrl      : 카카오톡 오픈채팅 주소
+     - CONFIG.recruiter        : 성명·직함 · 소속 GA명 · 협회등록번호
+     - 푸터 .ftr-grid          : 모집자 정보(정적 HTML)
+     - CONFIG.sheetWebhookUrl  : Google Sheets(Apps Script) 웹훅 (필요 시)
+  2) 디자인 기준 : 375px 세로 1열 카드, 라이트/다크 대응, 모닝 브리핑 톤(남색·로열블루·#F6F8FC)
+  3) 문구 기준 : 고객용이므로 정중형 + 마침표, '-하세요' 명령형 미사용
+  ────────────────────────────────────────────────────────────────
+-->
+<style>
+  :root{
+    --bg:#F6F8FC; --card:#FFFFFF; --hdr:#EBF3FF; --hdr-line:#D1E0F8;
+    --navy:#172D59; --royal:#2563EB; --royal-soft:#EFF6FF;
+    --ink:#171E2A; --sub:#56667E; --line:#E0E7F1; --soft:#F1F5F9;
+    --ok:#0F766E; --ok-soft:#F0FDFA; --warn:#B45309;
+    --shadow:0 1px 2px rgba(23,30,42,.05), 0 8px 22px rgba(23,30,42,.05);
+  }
+  html[data-theme="dark"]{
+    --bg:#0F141C; --card:#18202D; --hdr:#131C2B; --hdr-line:#24314A;
+    --navy:#E7EBF2; --royal:#6E9CF3; --royal-soft:#1B2739;
+    --ink:#E7EBF2; --sub:#9AA7BC; --line:#283342; --soft:#1D2735;
+    --ok:#63C79C; --ok-soft:#172A24; --warn:#D9A05B;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 26px rgba(0,0,0,.3);
+  }
+  @media (prefers-color-scheme: dark){
+    html[data-theme="auto"]{
+      --bg:#0F141C; --card:#18202D; --hdr:#131C2B; --hdr-line:#24314A;
+      --navy:#E7EBF2; --royal:#6E9CF3; --royal-soft:#1B2739;
+      --ink:#E7EBF2; --sub:#9AA7BC; --line:#283342; --soft:#1D2735;
+      --ok:#63C79C; --ok-soft:#172A24; --warn:#D9A05B;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 26px rgba(0,0,0,.3);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+    font-size:15px; line-height:1.6; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
+    padding-bottom:calc(28px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:480px; margin:0 auto; padding:0 16px}
+  .eyebrow{display:inline-block; background:var(--royal); color:#fff; font-size:11px; font-weight:700;
+    letter-spacing:.04em; padding:4px 11px; border-radius:99px; margin-bottom:10px}
+  html[data-theme="dark"] .eyebrow{color:#0E1522}
+  @media (prefers-color-scheme: dark){ html[data-theme="auto"] .eyebrow{color:#0E1522} }
+
+  /* 헤더 */
+  .hdr{background:var(--hdr); border-bottom:1px solid var(--hdr-line); padding:26px 16px 22px}
+  .hdr h1{margin:0 0 6px; font-size:25px; font-weight:800; color:var(--navy); letter-spacing:-.03em; line-height:1.28}
+  .hdr p{margin:0; font-size:13.5px; color:var(--sub); line-height:1.55}
+  .theme-btn{position:absolute; right:14px; top:14px; width:34px; height:34px; border-radius:99px;
+    border:1px solid var(--line); background:var(--card); color:var(--sub); font-size:15px; cursor:pointer; line-height:1}
+  .hdr-pos{position:relative}
+
+  /* 카드 */
+  .card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 16px;
+    box-shadow:var(--shadow); margin-top:14px}
+  .card.flush{padding:16px 6px 16px 16px}
+  h2.q{margin:0 0 6px; font-size:19px; font-weight:800; color:var(--ink); letter-spacing:-.02em; line-height:1.38}
+  p.hint{margin:0 0 4px; font-size:13px; color:var(--sub); line-height:1.55}
+
+  /* 진행 */
+  .bar{position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter:blur(8px); border-bottom:1px solid var(--line); padding:10px 16px}
+  .bar-in{max-width:480px; margin:0 auto; display:flex; align-items:center; gap:10px}
+  .back{border:1px solid var(--line); background:var(--card); color:var(--sub); font-size:12.5px; font-weight:700;
+    padding:6px 11px; border-radius:10px; cursor:pointer; white-space:nowrap}
+  .back[disabled]{opacity:.35; cursor:default}
+  .track{flex:1; height:6px; border-radius:99px; background:var(--soft); overflow:hidden}
+  .track i{display:block; height:100%; width:0; border-radius:99px; background:var(--royal); transition:width .28s ease}
+  .cnt{font-size:12px; font-weight:700; color:var(--sub); font-variant-numeric:tabular-nums; white-space:nowrap}
+
+  /* 선택지 */
+  .opts{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+  .opt{display:flex; align-items:center; gap:11px; width:100%; text-align:left; cursor:pointer;
+    background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px;
+    font-family:inherit; font-size:15px; font-weight:600; color:var(--ink); line-height:1.45;
+    transition:border-color .15s ease, background .15s ease, transform .08s ease}
+  .opt .dot{flex:0 0 auto; width:19px; height:19px; border-radius:99px; border:2px solid var(--line);
+    display:flex; align-items:center; justify-content:center; transition:border-color .15s ease}
+  .opt .dot::after{content:""; width:9px; height:9px; border-radius:99px; background:transparent; transition:background .15s ease}
+  .opt .txt small{display:block; font-size:12.5px; font-weight:500; color:var(--sub); margin-top:2px}
+  .opt:active{transform:scale(.995)}
+  .opt[aria-checked="true"]{border-color:var(--royal); background:var(--royal-soft)}
+  .opt[aria-checked="true"] .dot{border-color:var(--royal)}
+  .opt[aria-checked="true"] .dot::after{background:var(--royal)}
+  .opt.ghost{font-weight:500; color:var(--sub)}
+
+  .grp{margin-top:14px}
+  .grp:first-of-type{margin-top:10px}
+  .grp-t{font-size:12.5px; font-weight:800; color:var(--sub); letter-spacing:.02em; margin-bottom:6px}
+  .chips{display:grid; grid-template-columns:repeat(2,1fr); gap:8px}
+  .chips.three{grid-template-columns:repeat(3,1fr)}
+  .chips.one{grid-template-columns:1fr}
+  .chip{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 8px;
+    font-family:inherit; font-size:14px; font-weight:700; color:var(--ink); cursor:pointer; text-align:center;
+    line-height:1.4; transition:border-color .15s ease, background .15s ease}
+  .chip[aria-checked="true"]{border-color:var(--royal); background:var(--royal-soft); color:var(--royal)}
+
+  /* 입력 */
+  .field{margin-top:12px}
+  .field label{display:block; font-size:12.5px; font-weight:800; color:var(--sub); margin-bottom:6px}
+  .field input, .field textarea{width:100%; font-family:inherit; font-size:15px; color:var(--ink);
+    background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:12px 13px; line-height:1.5}
+  .field textarea{min-height:78px; resize:vertical}
+  .field input:focus, .field textarea:focus{outline:2px solid var(--royal); outline-offset:1px; border-color:var(--royal)}
+  .field .ph{color:var(--sub); font-size:12px; margin-top:5px; line-height:1.5}
+
+  /* 동의 */
+  .agree{margin-top:10px; border:1px solid var(--line); border-radius:14px; padding:12px 13px; background:var(--bg)}
+  .agree-h{display:flex; align-items:flex-start; gap:9px; cursor:pointer}
+  .agree-h input{margin:3px 0 0; width:17px; height:17px; flex:0 0 auto; accent-color:var(--royal)}
+  .agree-h b{font-size:13.5px; font-weight:800; color:var(--ink)}
+  .agree-h .req{color:var(--royal); font-weight:800}
+  .agree-d{margin:7px 0 0 26px; font-size:12px; color:var(--sub); line-height:1.6}
+  .agree-d dl{margin:4px 0 6px; display:grid; grid-template-columns:44px 1fr; gap:2px 8px}
+  .agree-d dt{color:var(--sub); font-weight:700}
+  .agree-d dd{margin:0}
+  .agree-toggle{margin:6px 0 0 26px; font-size:11.5px; color:var(--royal); background:none; border:0;
+    padding:0; cursor:pointer; font-family:inherit; font-weight:700; text-decoration:underline}
+
+  /* 버튼 */
+  .btn{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:0; cursor:pointer;
+    font-family:inherit; font-size:15.5px; font-weight:800; border-radius:14px; padding:15px 16px; letter-spacing:-.01em}
+  .btn.primary{background:var(--navy); color:#fff}
+  html[data-theme="dark"] .btn.primary{background:var(--royal); color:#0E1522}
+  @media (prefers-color-scheme: dark){ html[data-theme="auto"] .btn.primary{background:var(--royal); color:#0E1522} }
+  .btn.kakao{background:#FEE500; color:#3C1E1E}
+  .btn.ghost{background:transparent; color:var(--sub); border:1px solid var(--line)}
+  .btn:active{transform:scale(.995)}
+  .btn[disabled]{opacity:.4}
+  .cta{margin-top:16px}
+  .cta .sub{margin:9px 0 0; font-size:12px; color:var(--sub); text-align:center; line-height:1.5}
+
+  /* 안내 */
+  .note{margin-top:12px; font-size:12.5px; color:var(--sub); line-height:1.6}
+  .note b{color:var(--ink); font-weight:800}
+  .callout{background:var(--card); border:1px solid var(--line); border-left:3px solid var(--royal);
+    border-radius:12px; padding:13px 14px; margin-top:14px; font-size:13px; color:var(--ink); line-height:1.65;
+    box-shadow:var(--shadow)}
+  .callout b{color:var(--royal); font-weight:800}
+
+  /* 확인 항목 */
+  .steps{list-style:none; margin:0; padding:0}
+  .steps li{display:grid; grid-template-columns:16px 1fr; gap:6px; align-items:baseline;
+    font-size:14px; font-weight:600; color:var(--ink); padding:5px 0}
+  .steps li b{color:var(--royal); font-weight:800; font-size:12.5px; font-variant-numeric:tabular-nums}
+
+  /* 요약 */
+  .sumwrap{background:var(--bg); border:1px solid var(--line); border-radius:14px;
+    padding:6px 14px 10px; margin-top:12px; font-variant-numeric:tabular-nums}
+  .shead{font-size:12.5px; font-weight:800; color:var(--navy); letter-spacing:-.01em; padding:10px 0 4px}
+  .srow{display:grid; grid-template-columns:78px 1fr; gap:9px; padding:8px 0;
+    border-bottom:1px dashed var(--line); font-size:13.5px; line-height:1.6}
+  .srow:last-child{border-bottom:0}
+  .sk{color:var(--sub); font-weight:700; font-size:12px; padding-top:2px}
+  .sv{color:var(--ink); font-weight:600; word-break:keep-all}
+  .sfoot{font-size:11.5px; color:var(--sub); line-height:1.6; padding:8px 0 2px; border-top:1px solid var(--line)}
+
+  /* 푸터 */
+  .ftr{margin-top:22px; padding:16px 16px 8px; border-top:1px solid var(--line)}
+  .ftr-in{max-width:480px; margin:0 auto}
+  .ftr-t{font-size:12px; font-weight:800; color:var(--sub); letter-spacing:.02em; margin-bottom:6px}
+  .ftr-grid{display:grid; grid-template-columns:auto 1fr; gap:3px 12px; font-size:12px; color:var(--sub); line-height:1.6}
+  .ftr-grid span{white-space:nowrap}
+  .ftr-grid b{color:var(--ink); font-weight:700}
+  .ftr-a{color:var(--royal); font-weight:700; text-decoration:none; border-bottom:1px solid var(--royal)}
+  .ph{color:var(--warn); font-weight:700}
+  .ftr-law{margin:10px 0 0; padding-left:15px; font-size:11.5px; color:var(--sub); line-height:1.65}
+  .ftr-law li{margin:2px 0}
+  .ftr-sign{margin:12px 0 0; font-size:11px; color:var(--sub); opacity:.8}
+
+  /* 화면 전환 */
+  .screen{display:none}
+  .screen.on{display:block; animation:fade .22s ease}
+  @keyframes fade{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
+
+  .toast{position:fixed; left:50%; bottom:calc(26px + env(safe-area-inset-bottom)); transform:translate(-50%,14px);
+    background:var(--navy); color:#fff; font-size:13px; font-weight:700; padding:11px 18px; border-radius:99px;
+    box-shadow:0 8px 24px rgba(0,0,0,.22); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:60}
+  html[data-theme="dark"] .toast{background:var(--royal); color:#0E1522}
+  @media (prefers-color-scheme: dark){ html[data-theme="auto"] .toast{background:var(--royal); color:#0E1522} }
+  .toast.on{opacity:1; transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<!-- ══════════ 0. 인트로 ══════════ -->
+<section class="screen on" id="s0">
+  <div class="hdr hdr-pos">
+    <button class="theme-btn" id="themeBtn" aria-label="화면 밝기 전환">☾</button>
+    <div class="wrap">
+      <span class="eyebrow">보험 상담 사전 접수</span>
+      <h1>1분 사전 문진</h1>
+      <p>보험 상담을 시작하기 전에 꼭 필요한 다섯 가지만 여쭙습니다.<br>30초에서 1분이면 끝납니다.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <p class="hint" style="margin-bottom:10px">확인하는 항목</p>
+      <ol class="steps">
+        <li><b>1</b><span>관심 분야</span></li>
+        <li><b>2</b><span>현재 상황</span></li>
+        <li><b>3</b><span>연령대와 성별</span></li>
+        <li><b>4</b><span>최근 5년 병원 이력</span></li>
+        <li><b>5</b><span>상담 방식과 연락처</span></li>
+      </ol>
+    </div>
+    <div class="callout">
+      <b>왜 비교표를 먼저 드리지 않을까요.</b><br>
+      비교표를 한 번에 보시면 선택이 더 어려워지는 경우가 많습니다.<br>
+      다섯 가지만 확인한 뒤, 조건에 맞는 대안을 한두 개로 추려서 안내드립니다.
+    </div>
+    <div class="cta">
+      <button class="btn primary" id="startBtn">시작하기</button>
+      <p class="sub">남겨 주신 내용은 상담 준비 목적으로만 사용됩니다.</p>
+    </div>
+    <div class="note">
+      이름과 주민등록번호는 받지 않습니다.<br>
+      만 14세 미만 아동의 정보는 직접 받지 않으며, 자녀 관련 상담은 보호자 본인 명의로 접수해 주시기 바랍니다.
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 1~5. 문진 ══════════ -->
+<section class="screen" id="s1">
+  <div class="bar"><div class="bar-in">
+    <button class="back" data-act="back">← 이전</button>
+    <div class="track"><i id="prog"></i></div>
+    <span class="cnt" id="cnt">1/5</span>
+  </div></div>
+  <div class="wrap"><div class="card">
+    <h2 class="q">어떤 보장이 가장 궁금하신가요?</h2>
+    <p class="hint">하나만 선택하시면 됩니다.</p>
+    <div class="opts" role="radiogroup" aria-label="관심 분야" data-key="field">
+      <button class="opt" role="radio" aria-checked="false" data-v="실손의료비"><span class="dot"></span><span class="txt">실손의료비<small>병원비 실손 보장의 정리·전환</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="암·진단비"><span class="dot"></span><span class="txt">암·진단비<small>진단비 중심의 보장 점검</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="태아·어린이"><span class="dot"></span><span class="txt">태아·어린이<small>출생 전후 보장 준비</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="종합·리모델링"><span class="dot"></span><span class="txt">종합·리모델링<small>기존 보험의 보장 정리</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="자동차·운전자"><span class="dot"></span><span class="txt">자동차·운전자<small>자동차보험과 운전자 보장</small></span></button>
+    </div>
+  </div></div>
+</section>
+
+<section class="screen" id="s2">
+  <div class="bar"><div class="bar-in">
+    <button class="back" data-act="back">← 이전</button>
+    <div class="track"><i id="prog2"></i></div>
+    <span class="cnt" id="cnt2">2/5</span>
+  </div></div>
+  <div class="wrap"><div class="card">
+    <h2 class="q">지금은 어떤 상황에 가깝나요?</h2>
+    <p class="hint">상담의 출발점을 정하는 항목입니다.</p>
+    <div class="opts" role="radiogroup" aria-label="현재 상황" data-key="situation">
+      <button class="opt" role="radio" aria-checked="false" data-v="신규 가입 검토"><span class="dot"></span><span class="txt">새로 가입을 검토 중입니다</span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="기존 보험 점검·리모델링"><span class="dot"></span><span class="txt">기존 보험을 점검하거나 정리하려 합니다</span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="특정 질환·고지 상담"><span class="dot"></span><span class="txt">질환이 있어 고지 가능한지 궁금합니다</span></button>
+    </div>
+  </div></div>
+</section>
+
+<section class="screen" id="s3">
+  <div class="bar"><div class="bar-in">
+    <button class="back" data-act="back">← 이전</button>
+    <div class="track"><i id="prog3"></i></div>
+    <span class="cnt" id="cnt3">3/5</span>
+  </div></div>
+  <div class="wrap"><div class="card">
+    <h2 class="q">연령대와 성별을 알려 주시면 기준을 맞춰 드립니다.</h2>
+    <p class="hint">보험료는 연령과 성별에 따라 크게 달라집니다.</p>
+    <div class="grp">
+      <div class="grp-t">연령대</div>
+      <div class="chips" role="radiogroup" aria-label="연령대" data-key="ageband">
+        <button class="chip" role="radio" aria-checked="false" data-v="20대">20대</button>
+        <button class="chip" role="radio" aria-checked="false" data-v="30대">30대</button>
+        <button class="chip" role="radio" aria-checked="false" data-v="40대">40대</button>
+        <button class="chip" role="radio" aria-checked="false" data-v="50대 이상">50대 이상</button>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="grp-t">성별</div>
+      <div class="chips" role="radiogroup" aria-label="성별" data-key="gender">
+        <button class="chip" role="radio" aria-checked="false" data-v="남성">남성</button>
+        <button class="chip" role="radio" aria-checked="false" data-v="여성">여성</button>
+      </div>
+    </div>
+    <div class="cta">
+      <button class="btn primary" data-act="next" id="next3" disabled>다음</button>
+    </div>
+  </div></div>
+</section>
+
+<section class="screen" id="s4">
+  <div class="bar"><div class="bar-in">
+    <button class="back" data-act="back">← 이전</button>
+    <div class="track"><i id="prog4"></i></div>
+    <span class="cnt" id="cnt4">4/5</span>
+  </div></div>
+  <div class="wrap"><div class="card">
+    <h2 class="q">최근 5년 안에 병원 치료나 입원, 수술을 받으신 적이 있나요?</h2>
+    <p class="hint">보장 가능성을 확인하는 데 필요한 최소한의 정보입니다. 답하지 않으셔도 상담은 가능합니다.</p>
+    <div class="opts" role="radiogroup" aria-label="최근 5년 병원 이력" data-key="hospital">
+      <button class="opt" role="radio" aria-checked="false" data-v="없음"><span class="dot"></span><span class="txt">없습니다</span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="단순 통원"><span class="dot"></span><span class="txt">단순 통원 치료가 있었습니다<small>외래 진료 수준</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="수술·입원·약 복용 중"><span class="dot"></span><span class="txt">수술·입원 이력이 있거나 약을 복용 중입니다</span></button>
+      <button class="opt ghost" role="radio" aria-checked="false" data-v="답하지 않음"><span class="dot"></span><span class="txt">이 항목은 답하지 않겠습니다</span></button>
+    </div>
+  </div></div>
+</section>
+
+<section class="screen" id="s5">
+  <div class="bar"><div class="bar-in">
+    <button class="back" data-act="back">← 이전</button>
+    <div class="track"><i id="prog5"></i></div>
+    <span class="cnt" id="cnt5">5/5</span>
+  </div></div>
+  <div class="wrap"><div class="card">
+    <h2 class="q">어떤 방식으로 상담받기를 원하시나요?</h2>
+    <p class="hint">연락처를 남겨 주시면 확인 후 순서대로 연락드립니다.</p>
+    <div class="opts" role="radiogroup" aria-label="상담 방식" data-key="method" style="gap:8px">
+      <button class="opt" role="radio" aria-checked="false" data-v="카카오톡 상담"><span class="dot"></span><span class="txt">카카오톡으로 상담<small>채팅으로 천천히 확인</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="전화 상담"><span class="dot"></span><span class="txt">전화로 상담<small>통화로 바로 확인</small></span></button>
+    </div>
+    <div class="field">
+      <label for="contact">연락처 또는 카카오톡 닉네임 <span class="req" style="color:var(--royal)">*</span></label>
+      <input id="contact" type="text" inputmode="text" autocomplete="tel" placeholder="010-0000-0000 또는 닉네임">
+      <div class="ph">상담에 필요한 최소한의 정보만 받습니다.</div>
+    </div>
+    <div class="field">
+      <label for="memo">궁금한 점 (선택)</label>
+      <textarea id="memo" placeholder="예) 40대 남성, 2019년 가입한 종합보험이 있는데 보장이 부족한지 궁금합니다."></textarea>
+    </div>
+
+    <div class="agree">
+      <label class="agree-h" for="c1">
+        <input type="checkbox" id="c1">
+        <span><b><span class="req">[필수]</span> 개인정보 수집·이용에 동의합니다.</b></span>
+      </label>
+      <div class="agree-d">
+        <dl>
+          <dt>목적</dt><dd>보험 상담 접수와 상담 준비</dd>
+          <dt>항목</dt><dd>연령대, 성별, 병원 이력, 상담 방식, 연락처, 문의 메모</dd>
+          <dt>기간</dt><dd>상담 종료 후 1년 이내 파기 (계약이 체결된 경우 관련 법령이 정한 기간)</dd>
+        </dl>
+        동의를 거부할 권리가 있습니다. 다만 거부하시면 상담 접수가 어렵습니다.
+      </div>
+    </div>
+
+    <div class="agree">
+      <label class="agree-h" for="c2">
+        <input type="checkbox" id="c2">
+        <span><b><span class="req">[필수]</span> 민감정보(건강 관련 응답) 처리에 동의합니다.</b></span>
+      </label>
+      <div class="agree-d">
+        <dl>
+          <dt>목적</dt><dd>보장 가능성 확인과 상담 안내</dd>
+          <dt>항목</dt><dd>최근 5년 병원 치료·입원·수술 여부</dd>
+          <dt>기간</dt><dd>상담 종료 후 1년 이내 파기</dd>
+        </dl>
+        위 4번 항목에 답하신 경우에만 적용됩니다. 4번 항목을 답하지 않으셨다면 이 동의는 필요하지 않습니다.
+      </div>
+    </div>
+
+    <div class="cta">
+      <button class="btn primary" id="submitBtn">요약 확인하기</button>
+      <p class="sub">입력하신 내용은 본설계 직전 요약으로 정리됩니다.</p>
+    </div>
+  </div></div>
+</section>
+
+<!-- ══════════ 결과 ══════════ -->
+<section class="screen" id="s6">
+  <div class="hdr hdr-pos">
+    <button class="theme-btn" id="themeBtn2" aria-label="화면 밝기 전환">☾</button>
+    <div class="wrap">
+      <span class="eyebrow">접수 준비 완료</span>
+      <h1>본설계 직전 요약</h1>
+      <p>아래 요약을 상담 채널로 보내 주시면, 조건에 맞는 대안을 한두 개로 정리해 안내드립니다.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="card">
+      <div class="grp-t" style="margin-bottom:2px">요약 내용</div>
+      <div class="sumwrap" id="sumOut"></div>
+    </div>
+    <div class="cta">
+      <button class="btn primary" id="copyBtn">요약 복사</button>
+      <button class="btn kakao" id="kakaoBtn" style="margin-top:8px">카카오톡으로 상담 연결</button>
+      <button class="btn ghost" id="againBtn" style="margin-top:8px">다시 작성</button>
+      <p class="sub">복사한 뒤 상담 채널에 붙여 넣으시면 됩니다.</p>
+    </div>
+    <div class="note">
+      요약에는 이름과 주민등록번호가 포함되지 않습니다.<br>
+      남겨 주신 정보는 상담 목적 외로 사용되지 않으며, 요청하시면 즉시 삭제합니다.
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 푸터 ══════════ -->
+<footer class="ftr">
+  <div class="ftr-in">
+    <div class="ftr-t">모집자 정보</div>
+    <div class="ftr-grid">
+      <span>성명</span><b>신철규 지점장</b>
+      <span>소속</span><b>인카금융서비스</b>
+      <span>등록번호</span><b>20170973030013</b>
+      <span>연락처</span><b><a class="ftr-a" href="https://open.kakao.com/o/sbqu8G1i" target="_blank" rel="noopener">내 삶의 안전그물망 (신철규 지점장)</a></b>
+      <!-- 준법감시인 심의필 번호가 발급되면 아래 한 줄을 이 자리에 추가합니다.
+      <span>심의필</span><b>제2026-○○호</b>
+      <span>유효기간</span><b>2026.○○.○○ ~ 2027.○○.○○</b>
+      -->
+    </div>
+    <ul class="ftr-law">
+      <li>보험계약 체결 전에 상품설명서와 약관을 반드시 읽어 보시기 바랍니다.</li>
+      <li>기존 계약을 해지하고 새 계약을 체결하는 경우 보장 내용이 줄거나 보험료가 인상될 수 있습니다.</li>
+      <li>보험료는 연령·성별·직업과 가입 조건에 따라 달라질 수 있으며, 최종 내용은 약관을 기준으로 합니다.</li>
+    </ul>
+    <p class="ftr-sign">1분 사전 문진 · 인카금융서비스 신철규 지점장</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ── 교체 지점 ─────────────────────────────────────────────── */
+const CONFIG = {
+  // 카카오톡 오픈채팅 주소
+  openChatUrl: "https://open.kakao.com/o/sbqu8G1i",
+  // Google Sheets 웹훅(Apps Script) 주소를 넣으면 요약이 시트로도 전송됩니다. 현재 미사용
+  sheetWebhookUrl: "",
+  recruiter: { name: "신철규 지점장", ga: "인카금융서비스", regNo: "20170973030013" }
+};
+
+/* ── 상태 ──────────────────────────────────────────────────── */
+const state = {
+  field: null, situation: null, ageband: null, gender: null,
+  hospital: null, method: null, contact: "", memo: "",
+  consent: false, sensitiveConsent: false
+};
+let step = 0;                      // 0=인트로, 1~5=문진, 6=결과
+const TOTAL = 5;
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+function show(n) {
+  step = n;
+  $$(".screen").forEach(el => el.classList.remove("on"));
+  $(n === 0 ? "#s0" : n === 6 ? "#s6" : "#s" + n).classList.add("on");
+  if (n >= 1 && n <= TOTAL) {
+    const bar = $("#prog" + (n === 1 ? "" : n));
+    const cnt = $("#cnt" + (n === 1 ? "" : n));
+    if (bar) bar.style.width = (n / TOTAL * 100) + "%";
+    if (cnt) cnt.textContent = n + "/" + TOTAL;
+  }
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+/* ── 라디오 그룹 ───────────────────────────────────────────── */
+$$("[data-key]").forEach(group => {
+  const key = group.dataset.key;
+  group.addEventListener("click", e => {
+    const btn = e.target.closest("[role=radio]");
+    if (!btn || !group.contains(btn)) return;
+    $$("[role=radio]", group).forEach(b => b.setAttribute("aria-checked", "false"));
+    btn.setAttribute("aria-checked", "true");
+    state[key] = btn.dataset.v;
+
+    if (key === "ageband" || key === "gender") {
+      $("#next3").disabled = !(state.ageband && state.gender);
+      return;
+    }
+    // 단일 선택 항목은 잠깐 보여 준 뒤 다음 단계로 이동
+    setTimeout(() => { if (step !== 5) next(); }, 190);
+  });
+});
+
+function next() {
+  if (step === 3 && !(state.ageband && state.gender)) return;
+  if (step === 4 && !state.hospital) return;
+  if (step < TOTAL) show(step + 1);
+}
+
+$$("[data-act=back]").forEach(b => b.addEventListener("click", () => { if (step >= 1) show(step - 1); }));
+$$("[data-act=next]").forEach(b => b.addEventListener("click", next));
+
+$("#startBtn").addEventListener("click", () => show(1));
+$("#next3") && $("#next3").addEventListener("click", () => { if (state.ageband && state.gender) show(4); });
+
+/* 5단계 입력 */
+$("#contact").addEventListener("input", e => { state.contact = e.target.value.trim(); });
+$("#memo").addEventListener("input", e => { state.memo = e.target.value.trim(); });
+$("#c1").addEventListener("change", e => { state.consent = e.target.checked; });
+$("#c2").addEventListener("change", e => { state.sensitiveConsent = e.target.checked; });
+
+/* ── 요약 만들기 ───────────────────────────────────────────── */
+function pad(n) { return String(n).padStart(2, "0"); }
+function stamp() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function summary() {
+  const L = [];
+  L.push("[보험 상담 사전 문진 요약]");
+  L.push("");
+  L.push("· 관심 분야 : " + (state.field || "-"));
+  L.push("· 현재 상황 : " + (state.situation || "-"));
+  L.push("· 연령대·성별 : " + ([state.ageband, state.gender].filter(Boolean).join(" · ") || "-"));
+  L.push("· 최근 5년 병원 이력 : " + (state.hospital || "-"));
+  L.push("· 희망 상담 방식 : " + (state.method || "-"));
+  L.push("· 연락처 : " + (state.contact || "-"));
+  if (state.memo) L.push("· 문의 메모 : " + state.memo);
+  L.push("");
+  L.push("· 접수 시각 : " + stamp());
+  L.push("· 개인정보 수집·이용 동의 : 완료" + (isSensitive() ? " / 민감정보 처리 동의 : 완료" : ""));
+  return L.join("\n");
+}
+
+function isSensitive() {
+  return !!(state.hospital && state.hospital !== "답하지 않음");
+}
+
+function renderSummary() {
+  const rows = [
+    ["관심 분야", state.field],
+    ["현재 상황", state.situation],
+    ["연령대·성별", [state.ageband, state.gender].filter(Boolean).join(" · ")],
+    ["병원 이력", state.hospital],
+    ["상담 방식", state.method],
+    ["연락처", state.contact]
+  ];
+  if (state.memo) rows.push(["문의 메모", state.memo]);
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  let html = '<div class="shead">보험 상담 사전 문진 요약</div>';
+  rows.forEach(([k, v]) => {
+    html += `<div class="srow"><span class="sk">${k}</span><span class="sv">${esc(v || "-")}</span></div>`;
+  });
+  html += `<div class="sfoot">접수 ${stamp()} · 개인정보 수집·이용 동의 완료`
+        + (isSensitive() ? " · 민감정보 처리 동의 완료" : "") + "</div>";
+  $("#sumOut").innerHTML = html;
+}
+
+$("#submitBtn").addEventListener("click", () => {
+  if (!state.method) return toast("상담 방식을 선택해 주시기 바랍니다.");
+  if (!state.contact || state.contact.length < 2) return toast("연락처 또는 닉네임을 남겨 주시기 바랍니다.");
+  if (!state.consent) return toast("개인정보 수집·이용 동의가 필요합니다.");
+  const answeredHealth = isSensitive();
+  if (answeredHealth && !state.sensitiveConsent) return toast("건강 관련 응답에는 민감정보 동의가 필요합니다.");
+
+  renderSummary();
+  show(6);
+  if (CONFIG.sheetWebhookUrl) {
+    fetch(CONFIG.sheetWebhookUrl, {
+      method: "POST", mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...state, submittedAt: stamp(), summary: summary() })
+    }).catch(() => {});
+  }
+});
+
+/* ── 결과 화면 동작 ────────────────────────────────────────── */
+$("#copyBtn").addEventListener("click", async () => {
+  const text = summary();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("요약을 복사했습니다.");
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("요약을 복사했습니다."); }
+    catch (_) { toast("복사가 어려우면 요약을 길게 눌러 선택해 주시기 바랍니다."); }
+    document.body.removeChild(ta);
+  }
+});
+$("#kakaoBtn").addEventListener("click", () => {
+  window.open(CONFIG.openChatUrl, "_blank", "noopener");
+});
+$("#againBtn").addEventListener("click", () => {
+  Object.assign(state, { field: null, situation: null, ageband: null, gender: null, hospital: null,
+    method: null, contact: "", memo: "", consent: false, sensitiveConsent: false });
+  $$("[role=radio]").forEach(b => b.setAttribute("aria-checked", "false"));
+  $$("input[type=checkbox]").forEach(c => { c.checked = false; });
+  $("#contact").value = ""; $("#memo").value = "";
+  $("#next3").disabled = true;
+  show(0);
+});
+
+/* ── 토스트 ────────────────────────────────────────────────── */
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("on"), 2200);
+}
+
+/* ── 테마 ──────────────────────────────────────────────────── */
+const root = document.documentElement;
+const qs = new URLSearchParams(location.search);
+const saved = qs.get("theme") || localStorage.getItem("consult-theme");
+if (saved === "dark" || saved === "light") root.dataset.theme = saved;
+function paintThemeBtn() {
+  const dark = root.dataset.theme === "dark" ||
+    (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  $$(".theme-btn").forEach(b => b.textContent = dark ? "☀" : "☾");
+}
+function toggleTheme() {
+  const dark = root.dataset.theme === "dark" ||
+    (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  root.dataset.theme = dark ? "light" : "dark";
+  localStorage.setItem("consult-theme", root.dataset.theme);
+  paintThemeBtn();
+}
+$$(".theme-btn").forEach(b => b.addEventListener("click", toggleTheme));
+paintThemeBtn();
+
+/* 진행률 초기화 */
+$("#prog").style.width = (1 / TOTAL * 100) + "%";
+</script>
+</body>
+</html>
