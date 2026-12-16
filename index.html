@@ -45,6 +45,7 @@
     }
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
   html,body{margin:0; padding:0}
   body{
     background:var(--bg); color:var(--ink);
@@ -248,11 +249,21 @@
     <h2 class="q">어떤 보장이 가장 궁금하신가요?</h2>
     <p class="hint">하나만 선택하시면 됩니다.</p>
     <div class="opts" role="radiogroup" aria-label="관심 분야" data-key="field">
-      <button class="opt" role="radio" aria-checked="false" data-v="실손의료비"><span class="dot"></span><span class="txt">실손의료비<small>병원비 실손 보장의 정리·전환</small></span></button>
-      <button class="opt" role="radio" aria-checked="false" data-v="암·진단비"><span class="dot"></span><span class="txt">암·진단비<small>진단비 중심의 보장 점검</small></span></button>
-      <button class="opt" role="radio" aria-checked="false" data-v="태아·어린이"><span class="dot"></span><span class="txt">태아·어린이<small>출생 전후 보장 준비</small></span></button>
       <button class="opt" role="radio" aria-checked="false" data-v="종합·리모델링"><span class="dot"></span><span class="txt">종합·리모델링<small>기존 보험의 보장 정리</small></span></button>
-      <button class="opt" role="radio" aria-checked="false" data-v="자동차·운전자"><span class="dot"></span><span class="txt">자동차·운전자<small>자동차보험과 운전자 보장</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="종신보험"><span class="dot"></span><span class="txt">종신보험<small>사망 보장과 상속 설계 점검</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="건강보험"><span class="dot"></span><span class="txt">건강보험<small>질병·수술 등 건강 보장 점검</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="실손보험"><span class="dot"></span><span class="txt">실손보험<small>병원비 실손 보장의 정리·전환</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="유병자보험"><span class="dot"></span><span class="txt">유병자보험<small>간편 심사 보장의 점검</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="자동차·운전자보험"><span class="dot"></span><span class="txt">자동차·운전자보험<small>자동차보험과 운전자 보장</small></span></button>
+      <button class="opt" role="radio" aria-checked="false" data-v="기타" aria-controls="fieldOtherWrap" aria-expanded="false"><span class="dot"></span><span class="txt">기타<small>직접 입력하는 보험 분야</small></span></button>
+    </div>
+    <div class="field" id="fieldOtherWrap" hidden>
+      <label for="fieldOther">궁금하신 보험 분야</label>
+      <input id="fieldOther" type="text" maxlength="40" autocomplete="off" placeholder="궁금하신 보험 분야를 입력해 주세요." aria-describedby="fieldOtherPh">
+      <div class="ph" id="fieldOtherPh">입력하신 내용은 상담 준비에만 사용됩니다.</div>
+      <div class="cta">
+        <button class="btn primary" id="next1" type="button">다음</button>
+      </div>
     </div>
   </div></div>
 </section>
@@ -448,7 +459,7 @@ const CONFIG = {
 
 /* ── 상태 ──────────────────────────────────────────────────── */
 const state = {
-  field: null, situation: null, ageband: null, gender: null,
+  field: null, fieldOther: "", situation: null, ageband: null, gender: null,
   hospital: null, method: null, contact: "", memo: "",
   consent: false, sensitiveConsent: false
 };
@@ -485,6 +496,19 @@ $$("[data-key]").forEach(group => {
       $("#next3").disabled = !(state.ageband && state.gender);
       return;
     }
+    if (key === "field") {
+      const isOther = state.field === "기타";
+      const otherWrap = $("#fieldOtherWrap");
+      otherWrap.hidden = !isOther;
+      $$("[role=radio]", group).forEach(b => b.setAttribute("aria-expanded", b === btn && isOther ? "true" : "false"));
+      if (isOther) {
+        // '기타'는 직접 입력 후 '다음' 버튼(또는 Enter)으로 이동
+        setTimeout(() => $("#fieldOther").focus(), 60);
+        return;
+      }
+      state.fieldOther = "";
+      $("#fieldOther").value = "";
+    }
     // 단일 선택 항목은 잠깐 보여 준 뒤 다음 단계로 이동
     setTimeout(() => { if (step !== 5) next(); }, 190);
   });
@@ -502,6 +526,17 @@ $$("[data-act=next]").forEach(b => b.addEventListener("click", next));
 $("#startBtn").addEventListener("click", () => show(1));
 $("#next3") && $("#next3").addEventListener("click", () => { if (state.ageband && state.gender) show(4); });
 
+/* 1단계 '기타' 직접 입력 */
+function nextFromField() {
+  if (state.field === "기타" && !state.fieldOther) return toast("궁금하신 보험 분야를 입력해 주시기 바랍니다.");
+  next();
+}
+$("#next1").addEventListener("click", nextFromField);
+$("#fieldOther").addEventListener("input", e => { state.fieldOther = e.target.value.trim(); });
+$("#fieldOther").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); nextFromField(); }
+});
+
 /* 5단계 입력 */
 $("#contact").addEventListener("input", e => { state.contact = e.target.value.trim(); });
 $("#memo").addEventListener("input", e => { state.memo = e.target.value.trim(); });
@@ -514,11 +549,16 @@ function stamp() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+function fieldLabel() {
+  if (!state.field) return "";
+  if (state.field === "기타") return state.fieldOther ? `기타 (${state.fieldOther})` : "기타";
+  return state.field;
+}
 function summary() {
   const L = [];
   L.push("[보험 상담 사전 문진 요약]");
   L.push("");
-  L.push("· 관심 분야 : " + (state.field || "-"));
+  L.push("· 관심 분야 : " + (fieldLabel() || "-"));
   L.push("· 현재 상황 : " + (state.situation || "-"));
   L.push("· 연령대·성별 : " + ([state.ageband, state.gender].filter(Boolean).join(" · ") || "-"));
   L.push("· 최근 5년 병원 이력 : " + (state.hospital || "-"));
@@ -537,7 +577,7 @@ function isSensitive() {
 
 function renderSummary() {
   const rows = [
-    ["관심 분야", state.field],
+    ["관심 분야", fieldLabel()],
     ["현재 상황", state.situation],
     ["연령대·성별", [state.ageband, state.gender].filter(Boolean).join(" · ")],
     ["병원 이력", state.hospital],
@@ -592,10 +632,13 @@ $("#kakaoBtn").addEventListener("click", () => {
   window.open(CONFIG.openChatUrl, "_blank", "noopener");
 });
 $("#againBtn").addEventListener("click", () => {
-  Object.assign(state, { field: null, situation: null, ageband: null, gender: null, hospital: null,
+  Object.assign(state, { field: null, fieldOther: "", situation: null, ageband: null, gender: null, hospital: null,
     method: null, contact: "", memo: "", consent: false, sensitiveConsent: false });
   $$("[role=radio]").forEach(b => b.setAttribute("aria-checked", "false"));
+  $$('[data-key="field"] [role=radio]').forEach(b => b.setAttribute("aria-expanded", "false"));
   $$("input[type=checkbox]").forEach(c => { c.checked = false; });
+  $("#fieldOtherWrap").hidden = true;
+  $("#fieldOther").value = "";
   $("#contact").value = ""; $("#memo").value = "";
   $("#next3").disabled = true;
   show(0);
